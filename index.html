@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UCUENCA - Dilatación Volumétrica de Líquidos (EDO)</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono-math {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Cool scientific palette range slider */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #0b3c71 0%, #0284c7 50%, #38bdf8 100%);
+      outline: none;
+      transition: opacity 0.2s ease, filter 0.2s ease;
+    }
+    input[type="range"].lab-slider:disabled {
+      opacity: 0.45;
+      filter: grayscale(80%);
+      cursor: not-allowed;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #0b3c71;
+      box-shadow: 0 2px 6px rgba(11, 60, 113, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].lab-slider:not(:disabled)::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].lab-slider:disabled::-webkit-slider-thumb {
+      border-color: #64748b;
+      cursor: not-allowed;
+    }
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #0b3c71;
+      box-shadow: 0 2px 6px rgba(11, 60, 113, 0.35);
+      cursor: pointer;
+    }
+    /* Smooth accordion transition */
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s ease, opacity 0.25s ease;
+      opacity: 0;
+    }
+    .accordion-content.open {
+      max-height: 1600px;
+      opacity: 1;
+    }
+    /* Toast notification animation */
+    @keyframes slideIn {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-anim {
+      animation: slideIn 0.25s ease-out forwards;
+    }
+    /* Focus Mode (Solo Simulación) */
+    body.focus-mode #mainHeader,
+    body.focus-mode #pviSection,
+    body.focus-mode #rightPanel,
+    body.focus-mode #mainFooter,
+    body.focus-mode #normalCanvasNote {
+      display: none !important;
+    }
+    body.focus-mode #workspaceGrid {
+      display: flex !important;
+      justify-content: center;
+      align-items: center;
+      min-height: calc(100vh - 2.5rem);
+    }
+    body.focus-mode #leftPanel {
+      width: 100%;
+      max-width: 780px;
+      box-shadow: 0 25px 50px -12px rgba(11, 60, 113, 0.25);
+      border-color: #93c5fd;
+    }
+    body.focus-mode #canvasWrapper {
+      max-height: 70vh;
+      margin: 0 auto;
+    }
+    body.focus-mode #focusControlsBar {
+      display: flex !important;
+    }
+    body.focus-mode #btnToggleFocus {
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <!-- Header with UCUENCA Institutional Identity -->
+  <header id="mainHeader" class="bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Institutional Logo Replica -->
+      <div class="flex items-center gap-4">
+        <div class="flex flex-col leading-none select-none">
+          <div class="flex items-baseline font-black tracking-tight" style="color: #0b3c71;">
+            <span class="text-3xl sm:text-4xl font-black tracking-tighter">U</span>
+            <span class="text-2xl sm:text-3xl font-extrabold tracking-tight ml-0.5">CUENCA</span>
+          </div>
+          <div class="h-[3px] w-full bg-[#c8102e] my-1 rounded-full"></div>
+          <span class="text-[9px] sm:text-[10px] font-bold tracking-[0.06em] text-slate-600 uppercase">
+            PEDAGOGÍA DE LAS CIENCIAS EXPERIMENTALES
+          </span>
+        </div>
+
+        <div class="hidden sm:block h-11 w-px bg-slate-200"></div>
+
+        <div>
+          <h1 class="text-base sm:text-xl font-extrabold text-slate-900 tracking-tight">
+            Dilatación Volumétrica de Líquidos
+          </h1>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Modelo EDO: <span class="font-mono-math font-semibold text-[#0b3c71]">dV/dT = k · V</span>
+            <span class="mx-1.5 text-slate-300">|</span>
+            <span class="font-mono-math font-semibold text-sky-700">V(T) = V₀ · e<sup>k(T - T₀)</sup></span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Right Header Action: Focus Mode Button -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-3 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-xs font-semibold">
+          Escala: 20 °C – 100 °C (293.15 K – 373.15 K)
+        </span>
+        <button id="btnToggleFocus" type="button"
+          class="px-3.5 py-2 rounded-xl bg-[#0b3c71] hover:bg-sky-900 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+          </svg>
+          Solo Simulación (Sin obstrucciones)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 2. CONFIGURATION PANEL (PVI) -->
+    <section id="pviSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="px-5 py-3 bg-gradient-to-r from-slate-50 to-sky-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <svg class="w-5 h-5 text-[#0b3c71]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+          </svg>
+          <h2 class="text-sm sm:text-base font-bold text-slate-800">Parámetros del Problema de Valor Inicial (PVI)</h2>
+        </div>
+        <span class="text-xs text-slate-500">Define T₀, V₀ y el coeficiente k (°C⁻¹) para actualizar todo el laboratorio</span>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- T0 -->
+          <div>
+            <label for="inputT0" class="block text-xs font-semibold text-slate-600 mb-1.5">
+              Temperatura inicial T₀ (°C)
+            </label>
+            <input id="inputT0" type="number" step="0.5" min="20" max="100" value="20"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-mono-math focus:ring-2 focus:ring-sky-600 focus:border-sky-600 outline-none" />
+          </div>
+
+          <!-- V0 -->
+          <div>
+            <label for="inputV0" class="block text-xs font-semibold text-slate-600 mb-1.5">
+              Volumen inicial V₀ (ml)
+            </label>
+            <input id="inputV0" type="number" step="0.1" min="0.1" value="5.0"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-mono-math focus:ring-2 focus:ring-sky-600 focus:border-sky-600 outline-none" />
+          </div>
+
+          <!-- Substance Selector -->
+          <div>
+            <label for="selectSubstance" class="block text-xs font-semibold text-slate-600 mb-1.5">
+              Líquido / Sustancia
+            </label>
+            <select id="selectSubstance"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-sky-600 focus:border-sky-600 outline-none">
+              <option value="etanol" selected>Etanol / Alcohol (k = 0.00112)</option>
+              <option value="acetona">Acetona (k = 0.00149)</option>
+              <option value="benceno">Benceno (k = 0.00124)</option>
+              <option value="glicerina">Glicerina (k = 0.00051)</option>
+              <option value="mercurio">Mercurio (k = 0.00018)</option>
+              <option value="agua">Agua (k = 0.00021)</option>
+              <option value="personalizado">Personalizado...</option>
+            </select>
+          </div>
+
+          <!-- k numeric input -->
+          <div>
+            <label for="inputK" class="block text-xs font-semibold text-slate-600 mb-1.5">
+              Constante de dilatación k (°C⁻¹)
+            </label>
+            <input id="inputK" type="number" step="0.00001" value="0.00112"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-mono-math focus:ring-2 focus:ring-sky-600 focus:border-sky-600 outline-none" />
+          </div>
+        </div>
+
+        <!-- Secondary Accordion: Calculate k from 2 measurements -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70">
+          <button id="toggleCalcK" type="button"
+            class="w-full px-4 py-2.5 flex items-center justify-between text-left text-xs sm:text-sm font-semibold text-[#0b3c71] hover:bg-sky-50/70 rounded-xl transition">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+              </svg>
+              ¿No conoces k? Calcúlalo desde 2 mediciones
+            </span>
+            <svg id="calcKArrow" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+          <div id="calcKContent" class="accordion-content">
+            <div class="px-4 pb-4 pt-2 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <label for="inputTRef" class="block text-xs font-medium text-slate-600 mb-1">
+                  Temperatura de referencia T<sub>ref</sub> (°C)
+                </label>
+                <input id="inputTRef" type="number" step="0.1" value="60"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-mono-math" />
+              </div>
+              <div>
+                <label for="inputVRef" class="block text-xs font-medium text-slate-600 mb-1">
+                  Volumen medido V<sub>ref</sub> (ml)
+                </label>
+                <input id="inputVRef" type="number" step="0.001" value="5.229"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-mono-math" />
+              </div>
+              <button id="btnComputeK" type="button"
+                class="w-full px-4 py-2 rounded-lg bg-[#0b3c71] hover:bg-sky-900 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+                Despejar k y enviar al campo
+              </button>
+              <p class="sm:col-span-3 text-xs text-slate-500">
+                Fórmula utilizada: <span class="font-mono-math text-slate-700">k = ln(V<sub>ref</sub> / V₀) / (T<sub>ref</sub> - T₀)</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Apply Button (Comparison buttons removed per Idea 5) -->
+        <div class="flex flex-wrap items-center gap-2.5 pt-1">
+          <button id="btnApplyParams" type="button"
+            class="px-5 py-2.5 rounded-xl bg-[#0b3c71] hover:bg-sky-900 active:scale-[0.98] text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+            Aplicar parámetros
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. TWO-COLUMN MAIN WORKSPACE -->
+    <div id="workspaceGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- PANEL A (LEFT): Animated Experimental Apparatus -->
+      <section id="leftPanel" class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+        <div class="px-5 py-3 bg-gradient-to-r from-slate-50 to-sky-50/70 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-800">Montaje Experimental Animado</h2>
+            <p class="text-xs text-slate-500">Termómetro doble escala (°C y K) y bureta graduada</p>
+          </div>
+          <span id="substanceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-white shadow-sm shrink-0">
+            <span id="substanceDot" class="w-2.5 h-2.5 rounded-full bg-red-600"></span>
+            <span id="substanceLabel">Etanol / Alcohol</span>
+          </span>
+        </div>
+
+        <div class="p-3 sm:p-4 flex-1 flex flex-col items-center justify-center bg-gradient-to-b from-slate-50 to-sky-50/40">
+          <div id="canvasWrapper" class="w-full relative" style="aspect-ratio: 440 / 540;">
+            <canvas id="labCanvas" class="w-full h-full block rounded-xl bg-white border border-slate-200/80 shadow-inner"></canvas>
+          </div>
+          <p id="normalCanvasNote" class="mt-2.5 text-[11px] text-slate-500 text-center">
+            El alcohol mantiene su color <span class="font-semibold text-red-600">rojo vibrante</span> para contrastar con el baño María y la interfaz fría.
+          </p>
+        </div>
+
+        <!-- Floating minimal controls visible ONLY in Focus Mode (Solo Simulación) -->
+        <div id="focusControlsBar" class="hidden flex-col gap-3 p-4 bg-slate-900 text-white border-t border-slate-700">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button id="focusBtnPlay" type="button"
+                class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold transition">
+                Play / Pausa
+              </button>
+              <button id="focusBtnSlow" type="button"
+                class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold transition">
+                Velocidad: <span id="focusSpeedLabel">1x</span>
+              </button>
+              <button id="focusBtnReset" type="button"
+                class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold transition">
+                Reiniciar (20 °C)
+              </button>
+            </div>
+            <button id="btnExitFocus" type="button"
+              class="px-3.5 py-1.5 rounded-lg bg-white text-[#0b3c71] hover:bg-sky-50 text-xs font-bold shadow-sm transition">
+              Salir de vista limpia
+            </button>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-[11px] font-mono-math text-sky-300 shrink-0">20°C</span>
+            <input id="focusTempSlider" type="range" min="20" max="100" step="0.1" value="20" class="w-full lab-slider cursor-pointer" />
+            <span class="text-[11px] font-mono-math text-sky-300 shrink-0">100°C</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL B (RIGHT): Controls, KPIs, Chart, Table, Step-by-Step ODE -->
+      <div id="rightPanel" class="lg:col-span-7 space-y-5">
+        <!-- Control Panel & KPIs -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">Control de Temperatura (20 °C – 100 °C)</h2>
+              <p class="text-xs text-slate-500">
+                Equivalente en Kelvin: <span class="font-mono-math font-semibold text-slate-700">293.15 K – 373.15 K</span>
+              </p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs text-slate-500 block">Temperatura actual</span>
+              <span id="sliderTDisplay" class="text-lg sm:text-xl font-extrabold font-mono-math text-[#0b3c71]">20.0 °C / 293.15 K</span>
+            </div>
+          </div>
+
+          <!-- Slider + Lock Status Badge -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-600">Deslizador térmico</span>
+              <span id="lockBadge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 border border-sky-300 text-[#0b3c71] text-[11px] font-semibold">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+                Deslizador bloqueado por entrada manual
+              </span>
+            </div>
+            <input id="tempSlider" type="range" min="20" max="100" step="0.1" value="20" class="w-full lab-slider cursor-pointer" />
+            <div class="flex justify-between text-[11px] font-mono-math text-slate-500">
+              <span>20 °C (293.15 K)</span>
+              <span>60 °C (333.15 K)</span>
+              <span>100 °C (373.15 K)</span>
+            </div>
+          </div>
+
+          <!-- Manual Temperature Input (Locks Slider per Idea 2) -->
+          <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-200/80 flex flex-col sm:flex-row sm:items-end gap-2.5">
+            <div class="flex-1">
+              <label for="inputManualT" class="block text-xs font-semibold text-[#0b3c71] mb-1">
+                Entrada manual de temperatura T (°C, rango 20 – 100)
+              </label>
+              <input id="inputManualT" type="number" min="20" max="100" step="0.1" placeholder="Ej. 65.5 (bloquea el deslizador)"
+                class="w-full px-3 py-1.5 rounded-lg border border-sky-300 bg-white text-sm font-mono-math focus:ring-2 focus:ring-[#0b3c71] outline-none" />
+            </div>
+            <button id="btnUnlockSlider" type="button"
+              class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition shrink-0">
+              Desbloquear deslizador
+            </button>
+          </div>
+
+          <!-- Playback, Speed Control & Record Buttons -->
+          <div class="flex flex-wrap gap-2">
+            <button id="btnPlayPause" type="button"
+              class="px-4 py-2 rounded-xl bg-[#0b3c71] hover:bg-sky-900 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+              <svg id="playIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="pauseIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              <span id="playPauseText">Calentar (Play)</span>
+            </button>
+
+            <button id="btnSlowSpeed" type="button"
+              class="px-3.5 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 active:scale-[0.98] text-[#0b3c71] border border-sky-300 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+              <span>Velocidad: <strong id="speedLabel">1x Normal</strong></span>
+            </button>
+
+            <button id="btnResetT" type="button"
+              class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 text-xs sm:text-sm font-semibold border border-slate-200 transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+              </svg>
+              Enfriar a T₀
+            </button>
+
+            <button id="btnRecordPoint" type="button"
+              class="px-3.5 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-800 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+              Registrar dato
+            </button>
+          </div>
+
+          <!-- 4 KPI Readout Cards (Cool Palette) -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+            <div class="rounded-xl bg-sky-50 border border-sky-200 p-3">
+              <p class="text-[11px] font-semibold text-[#0b3c71] uppercase tracking-wide">Temperatura T</p>
+              <p id="kpiTC" class="text-base sm:text-lg font-extrabold font-mono-math text-slate-900 mt-0.5">20.00 °C</p>
+              <p id="kpiTK" class="text-[11px] font-mono-math text-sky-700 font-semibold">293.15 K</p>
+            </div>
+            <div class="rounded-xl bg-cyan-50 border border-cyan-200 p-3">
+              <p class="text-[11px] font-semibold text-cyan-800 uppercase tracking-wide">Volumen V(T)</p>
+              <p id="kpiV" class="text-base sm:text-lg font-extrabold font-mono-math text-cyan-950 mt-0.5">5.0000 ml</p>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <p class="text-[11px] font-semibold text-slate-600 uppercase tracking-wide">Variación ΔV</p>
+              <p id="kpiDV" class="text-base sm:text-lg font-extrabold font-mono-math text-slate-900 mt-0.5">+0.0000 ml</p>
+            </div>
+            <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3">
+              <p class="text-[11px] font-semibold text-indigo-800 uppercase tracking-wide">Tasa dV/dT = k·V</p>
+              <p id="kpiRate" class="text-base sm:text-lg font-extrabold font-mono-math text-indigo-950 mt-0.5">0.00560</p>
+              <p class="text-[10px] font-mono-math text-indigo-700">ml/°C</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Interactive Chart.js Graph (20 °C – 100 °C / K) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">Gráfica en Tiempo Real: V(T) vs. T</h2>
+              <p class="text-xs text-slate-500">Eje X fijo: 20 °C a 100 °C (293.15 K a 373.15 K)</p>
+            </div>
+          </div>
+          <div class="relative w-full h-72 sm:h-80">
+            <canvas id="volChart"></canvas>
+          </div>
+        </section>
+
+        <!-- Recorded Data Table -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-800">Tabla de Datos Registrados</h3>
+            <button id="btnClearTable" type="button"
+              class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg hover:bg-slate-200/70 transition">
+              Limpiar tabla
+            </button>
+          </div>
+          <div class="overflow-x-auto max-h-56 overflow-y-auto">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                <tr>
+                  <th class="px-3 py-2 font-semibold">#</th>
+                  <th class="px-3 py-2 font-semibold">T (°C)</th>
+                  <th class="px-3 py-2 font-semibold">T (K)</th>
+                  <th class="px-3 py-2 font-semibold">V(T) (ml)</th>
+                  <th class="px-3 py-2 font-semibold">ΔV (ml)</th>
+                  <th class="px-3 py-2 font-semibold">dV/dT</th>
+                </tr>
+              </thead>
+              <tbody id="dataTableBody" class="divide-y divide-slate-100 font-mono-math text-slate-700">
+                <tr id="emptyTableRow">
+                  <td colspan="6" class="px-4 py-5 text-center font-sans text-slate-400 text-xs">
+                    Aún no hay mediciones registradas. Usa "Registrar dato" para capturar puntos de laboratorio.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Step-by-Step ODE Resolution Accordion -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <button id="toggleOdeSteps" type="button"
+            class="w-full px-5 py-3.5 bg-gradient-to-r from-slate-50 to-sky-50/70 hover:bg-sky-50 flex items-center justify-between text-left transition">
+            <div class="flex items-center gap-2">
+              <svg class="w-5 h-5 text-[#0b3c71]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+              </svg>
+              <span class="text-sm sm:text-base font-bold text-slate-800">Resolución paso a paso de la EDO</span>
+            </div>
+            <svg id="odeStepsArrow" class="w-5 h-5 text-slate-500 transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+          <div id="odeStepsContent" class="accordion-content open">
+            <div id="odeStepsBody" class="p-5 border-t border-slate-200 space-y-3 text-sm text-slate-700 leading-relaxed">
+              <!-- Dynamically filled by JavaScript -->
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer id="mainFooter" class="max-w-7xl mx-auto px-4 sm:px-6 py-5 text-center text-xs text-slate-400">
+    Universidad de Cuenca (UCUENCA) · Pedagogía de las Ciencias Experimentales · Simulador de EDO
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, SUBSTANCES CATALOG & GLOBAL STATE
+    // =========================================================================
+    const T_SCALE_MIN = 20;
+    const T_SCALE_MAX = 100;
+    const C_TO_K = 273.15;
+
+    const SPEED_OPTIONS = [
+      { mult: 1.0,  label: '1x Normal',    short: '1x' },
+      { mult: 0.5,  label: '0.5x Lento',   short: '0.5x' },
+      { mult: 0.25, label: '0.25x M.Lento', short: '0.25x' }
+    ];
+
+    const SUBSTANCES = {
+      etanol:    { name: 'Etanol / Alcohol', k: 0.00112, color: 'rgba(220, 38, 38, 0.78)',  stroke: '#dc2626', dot: '#dc2626' },
+      acetona:   { name: 'Acetona',          k: 0.00149, color: 'rgba(14, 165, 233, 0.72)', stroke: '#0284c7', dot: '#0284c7' },
+      benceno:   { name: 'Benceno',          k: 0.00124, color: 'rgba(99, 102, 241, 0.70)', stroke: '#4f46e5', dot: '#6366f1' },
+      glicerina: { name: 'Glicerina',        k: 0.00051, color: 'rgba(20, 184, 166, 0.72)', stroke: '#0d9488', dot: '#14b8a6' },
+      mercurio:  { name: 'Mercurio',         k: 0.00018, color: 'rgba(148, 163, 184, 0.90)', stroke: '#475569', dot: '#64748b' },
+      agua:      { name: 'Agua',             k: 0.00021, color: 'rgba(56, 189, 248, 0.72)', stroke: '#0369a1', dot: '#0ea5e9' },
+      personalizado: { name: 'Personalizado', k: 0.00112, color: 'rgba(15, 118, 110, 0.72)', stroke: '#0f766e', dot: '#0f766e' }
+    };
+
+    const state = {
+      T0: 20,
+      V0: 5.0,
+      k: 0.00112,
+      T: 20,
+      substanceKey: 'etanol',
+      isPlaying: false,
+      speedIdx: 0,
+      sliderLocked: false,
+      lastFrameTime: null,
+      recordedPoints: [],
+      bubbles: []
+    };
+
+    for (let i = 0; i < 18; i++) {
+      state.bubbles.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1.5 + Math.random() * 2.8,
+        speed: 0.15 + Math.random() * 0.35
+      });
+    }
+
+    // Mathematical ODE Model: V(T) = V0 * e^(k * (T - T0))
+    function calcV(T, T0 = state.T0, V0 = state.V0, k = state.k) {
+      return V0 * Math.exp(k * (T - T0));
+    }
+
+    function toKelvin(c) {
+      return c + C_TO_K;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-[#0b3c71] text-white border-sky-800',
+        success: 'bg-cyan-800 text-white border-cyan-700',
+        warning: 'bg-slate-700 text-white border-slate-600',
+        error: 'bg-rose-800 text-white border-rose-700'
+      };
+      const el = document.createElement('div');
+      el.className = `toast-anim pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-medium ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 2. CHART.JS SETUP (FIXED 20 °C – 100 °C / 293.15 K – 373.15 K)
+    // =========================================================================
+    const chartCtx = document.getElementById('volChart').getContext('2d');
+    const volChart = new Chart(chartCtx, {
+      type: 'scatter',
+      data: { datasets: [] },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 0 },
+        interaction: { mode: 'nearest', intersect: false },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              usePointStyle: true,
+              boxWidth: 8,
+              font: { family: 'Inter', size: 11 }
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const c = ctx.parsed.x;
+                const y = ctx.parsed.y;
+                return `${ctx.dataset.label}: ${c.toFixed(1)} °C (${toKelvin(c).toFixed(2)} K) | V = ${y.toFixed(4)} ml`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            min: T_SCALE_MIN,
+            max: T_SCALE_MAX,
+            title: { display: true, text: 'Temperatura T (°C  |  K)', font: { weight: '600', size: 12 } },
+            ticks: {
+              stepSize: 10,
+              callback: (val) => `${val}°C (${(val + C_TO_K).toFixed(0)}K)`
+            },
+            grid: { color: 'rgba(148,163,184,0.25)' }
+          },
+          y: {
+            title: { display: true, text: 'Volumen V(T) (ml)', font: { weight: '600', size: 12 } },
+            grid: { color: 'rgba(148,163,184,0.25)' }
+          }
+        }
+      }
+    });
+
+    function buildCurvePoints(steps = 80) {
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = T_SCALE_MIN + ((T_SCALE_MAX - T_SCALE_MIN) * i) / steps;
+        pts.push({ x: Number(t.toFixed(2)), y: calcV(t) });
+      }
+      return pts;
+    }
+
+    function updateChart() {
+      const sub = SUBSTANCES[state.substanceKey] || SUBSTANCES.etanol;
+      const currentV = calcV(state.T);
+
+      const datasets = [
+        {
+          label: `Curva V(T) (${sub.name}, k=${state.k})`,
+          data: buildCurvePoints(),
+          showLine: true,
+          borderColor: sub.stroke,
+          backgroundColor: 'transparent',
+          borderWidth: 2.5,
+          pointRadius: 0,
+          tension: 0.25
+        },
+        {
+          label: 'Estado actual (T, V(T))',
+          data: [{ x: state.T, y: currentV }],
+          showLine: false,
+          pointRadius: 7,
+          pointHoverRadius: 9,
+          pointBackgroundColor: '#0b3c71',
+          pointBorderColor: '#ffffff',
+          pointBorderWidth: 2.5
+        }
+      ];
+
+      if (state.recordedPoints.length > 0) {
+        datasets.push({
+          label: 'Datos registrados',
+          data: state.recordedPoints.map(p => ({ x: p.T, y: p.V })),
+          showLine: false,
+          pointRadius: 5,
+          pointStyle: 'rectRot',
+          pointBackgroundColor: '#0284c7',
+          pointBorderColor: '#0c4a6e',
+          pointBorderWidth: 1.5
+        });
+      }
+
+      volChart.data.datasets = datasets;
+      volChart.update();
+    }
+
+    // =========================================================================
+    // 3. CANVAS EXPERIMENTAL APPARATUS (DUAL °C / K THERMOMETER)
+    // =========================================================================
+    const labCanvas = document.getElementById('labCanvas');
+    const labCtx = labCanvas.getContext('2d');
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById('canvasWrapper');
+      const dpr = window.devicePixelRatio || 1;
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+      if (w === 0 || h === 0) return;
+      labCanvas.width = w * dpr;
+      labCanvas.height = h * dpr;
+      labCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      drawApparatus(0);
+    });
+
+    function drawApparatus(dt = 0) {
+      const wrapper = document.getElementById('canvasWrapper');
+      const W = wrapper.clientWidth;
+      const H = wrapper.clientHeight;
+      if (W === 0 || H === 0) return;
+
+      const ctx = labCtx;
+      ctx.clearRect(0, 0, W, H);
+
+      const sx = W / 440;
+      const sy = H / 540;
+      ctx.save();
+      ctx.scale(sx, sy);
+
+      const sub = SUBSTANCES[state.substanceKey] || SUBSTANCES.etanol;
+      const progress = Math.max(0, Math.min(1, (state.T - T_SCALE_MIN) / (T_SCALE_MAX - T_SCALE_MIN)));
+      const VminScale = calcV(T_SCALE_MIN);
+      const VmaxScale = calcV(T_SCALE_MAX);
+      const Vcur = calcV(state.T);
+      const vSpan = Math.max(1e-9, VmaxScale - VminScale);
+      const vProgress = Math.max(0, Math.min(1, (Vcur - VminScale) / vSpan));
+
+      // Cool lab backdrop grid
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 440, 540);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.lineWidth = 1;
+      for (let gx = 40; gx < 440; gx += 40) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 540); ctx.stroke();
+      }
+      for (let gy = 40; gy < 540; gy += 40) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(440, gy); ctx.stroke();
+      }
+
+      // Base table surface
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(20, 495, 400, 14);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(20, 509, 400, 8);
+
+      // A) ELECTRIC HEATER (COOL SLATE CHASSIS)
+      ctx.fillStyle = '#1e293b';
+      roundRect(ctx, 105, 450, 230, 46, 10);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      roundRect(ctx, 118, 438, 204, 14, 5);
+      ctx.fill();
+
+      // Heater knob
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.arc(305, 473, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(305, 473);
+      ctx.lineTo(
+        305 + Math.cos(-Math.PI * 0.75 + progress * Math.PI * 1.1) * 8,
+        473 + Math.sin(-Math.PI * 0.75 + progress * Math.PI * 1.1) * 8
+      );
+      ctx.stroke();
+
+      // Glowing heating coil (cool blue -> cyan -> bright sky glow)
+      const coilR = Math.round(70 + progress * 175);
+      const coilG = Math.round(90 + (progress < 0.5 ? progress * 130 : (1 - progress) * 140));
+      const coilB = Math.round(120 * (1 - progress));
+      const coilColor = `rgb(${coilR},${coilG},${coilB})`;
+
+      if (progress > 0.05) {
+        ctx.save();
+        ctx.shadowColor = `rgba(249, 115, 22, ${progress * 0.85})`;
+        ctx.shadowBlur = 18 * progress;
+        ctx.strokeStyle = coilColor;
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(132, 438);
+        ctx.lineTo(308, 438);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(132, 438);
+        ctx.lineTo(308, 438);
+        ctx.stroke();
+      }
+
+      // Heater status LED
+      ctx.fillStyle = progress > 0.02 ? '#38bdf8' : '#64748b';
+      ctx.beginPath();
+      ctx.arc(140, 473, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 9px Inter';
+      ctx.textAlign = 'left';
+      ctx.fillText('CALEFACTOR', 152, 476);
+
+      // B) WATER BATH BEAKER
+      const bx = 115, by = 270, bw = 210, bh = 168;
+      const waterGrad = ctx.createLinearGradient(bx, by + 28, bx, by + bh);
+      waterGrad.addColorStop(0, 'rgba(186, 230, 253, 0.45)');
+      waterGrad.addColorStop(1, 'rgba(14, 165, 233, 0.30)');
+      ctx.fillStyle = waterGrad;
+      roundRect(ctx, bx + 4, by + 28, bw - 8, bh - 32, 8);
+      ctx.fill();
+
+      // Animated bubbles
+      if (progress > 0.04) {
+        const speedMult = 0.6 + progress * 2.5;
+        state.bubbles.forEach(bub => {
+          bub.y -= bub.speed * speedMult * dt;
+          if (bub.y < 0) {
+            bub.y = 1;
+            bub.x = Math.random();
+          }
+          const px = bx + 16 + bub.x * (bw - 32);
+          const py = by + 36 + bub.y * (bh - 48);
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.28 + progress * 0.45})`;
+          ctx.beginPath();
+          ctx.arc(px, py, bub.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // C) SUBMERGED ERLENMEYER FLASK (RED FOR ALCOHOL)
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(194, 242);
+      ctx.lineTo(194, 290);
+      ctx.lineTo(148, 412);
+      ctx.quadraticCurveTo(146, 424, 160, 424);
+      ctx.lineTo(280, 424);
+      ctx.quadraticCurveTo(294, 424, 292, 412);
+      ctx.lineTo(246, 290);
+      ctx.lineTo(246, 242);
+      ctx.closePath();
+
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = sub.color;
+      ctx.fillRect(140, 260, 160, 175);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(160, 260, 14, 175);
+      ctx.restore();
+
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Black cork
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(188, 224);
+      ctx.lineTo(252, 224);
+      ctx.lineTo(247, 256);
+      ctx.lineTo(193, 256);
+      ctx.closePath();
+      ctx.fill();
+
+      // Beaker outline
+      ctx.strokeStyle = 'rgba(11, 60, 113, 0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, by);
+      ctx.lineTo(bx, by + 6);
+      ctx.lineTo(bx, by + bh - 12);
+      ctx.quadraticCurveTo(bx, by + bh, bx + 12, by + bh);
+      ctx.lineTo(bx + bw - 12, by + bh);
+      ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw, by + bh - 12);
+      ctx.lineTo(bx + bw, by + 6);
+      ctx.lineTo(bx + bw + 6, by);
+      ctx.stroke();
+
+      // Water surface line
+      ctx.strokeStyle = 'rgba(2, 132, 199, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx + 3, by + 28);
+      ctx.lineTo(bx + bw - 3, by + 28);
+      ctx.stroke();
+
+      // D) THERMOMETER WITH DUAL SCALE (°C & K) 20 TO 100 °C
+      const thX = 204;
+      const thTop = 62;
+      const thBot = 285;
+      const thW = 11;
+
+      ctx.fillStyle = '#f8fafc';
+      roundRect(ctx, thX - thW / 2, thTop, thW, thBot - thTop, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Bulb
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(thX, thBot + 4, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#991b1b';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      const thMinY = 206;
+      const thMaxY = 82;
+      const colTopY = thMinY - progress * (thMinY - thMaxY);
+      ctx.fillStyle = '#dc2626';
+      roundRect(ctx, thX - 2.6, colTopY, 5.2, (thBot + 2) - colTopY, 2.5);
+      ctx.fill();
+
+      // Dual scale labels (°C | K)
+      ctx.strokeStyle = '#334155';
+      ctx.fillStyle = '#0b3c71';
+      ctx.font = '600 8.5px JetBrains Mono';
+      ctx.textAlign = 'right';
+      for (let i = 0; i <= 4; i++) {
+        const frac = i / 4;
+        const ty = thMinY - frac * (thMinY - thMaxY);
+        const tC = T_SCALE_MIN + frac * (T_SCALE_MAX - T_SCALE_MIN);
+        const tK = toKelvin(tC);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(thX - thW / 2 - 6, ty);
+        ctx.lineTo(thX - thW / 2, ty);
+        ctx.stroke();
+        ctx.fillText(`${tC.toFixed(0)}°C / ${tK.toFixed(0)}K`, thX - thW / 2 - 9, ty + 3);
+      }
+      ctx.textAlign = 'center';
+      ctx.font = '700 9.5px Inter';
+      ctx.fillStyle = '#0b3c71';
+      ctx.fillText('TERMÓMETRO (°C / K)', thX - 38, 46);
+
+      // E) GRADUATED BURETTE
+      const buX = 236;
+      const buTop = 58;
+      const buBot = 258;
+      const buW = 18;
+
+      ctx.fillStyle = '#f8fafc';
+      roundRect(ctx, buX - buW / 2, buTop, buW, buBot - buTop, 4);
+      ctx.fill();
+
+      const buMinY = 206;
+      const buMaxY = 82;
+      const meniscusY = buMinY - vProgress * (buMinY - buMaxY);
+
+      ctx.fillStyle = sub.color;
+      ctx.fillRect(buX - buW / 2 + 1.5, meniscusY, buW - 3, buBot - meniscusY);
+
+      ctx.strokeStyle = sub.stroke;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(buX - buW / 2 + 2, meniscusY);
+      ctx.quadraticCurveTo(buX, meniscusY + 4, buX + buW / 2 - 2, meniscusY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.8;
+      roundRect(ctx, buX - buW / 2, buTop, buW, buBot - buTop, 4);
+      ctx.stroke();
+
+      // Stopcock valve
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(buX - 16, 212, 32, 6);
+      ctx.fillStyle = '#0284c7';
+      roundRect(ctx, buX + 12, 207, 6, 16, 2);
+      ctx.fill();
+
+      // Burette ticks
+      ctx.strokeStyle = '#334155';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '600 9px JetBrains Mono';
+      ctx.textAlign = 'left';
+      for (let i = 0; i <= 4; i++) {
+        const frac = i / 4;
+        const vy = buMinY - frac * (buMinY - buMaxY);
+        const vVal = VminScale + frac * (VmaxScale - VminScale);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(buX + buW / 2, vy);
+        ctx.lineTo(buX + buW / 2 + 7, vy);
+        ctx.stroke();
+        ctx.fillText(`${vVal.toFixed(3)} ml`, buX + buW / 2 + 10, vy + 3);
+      }
+      ctx.textAlign = 'center';
+      ctx.font = '700 9.5px Inter';
+      ctx.fillStyle = '#0b3c71';
+      ctx.fillText('BURETA (V)', buX + 26, 46);
+
+      // Top live readout badges inside canvas
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.strokeStyle = '#93c5fd';
+      ctx.lineWidth = 1.2;
+      roundRect(ctx, 14, 10, 178, 22, 6);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0b3c71';
+      ctx.font = '700 10px JetBrains Mono';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${state.T.toFixed(1)} °C  |  ${toKelvin(state.T).toFixed(2)} K`, 22, 25);
+
+      roundRect(ctx, 294, 10, 132, 22, 6);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0e7490';
+      ctx.fillText(`V = ${Vcur.toFixed(4)} ml`, 304, 25);
+
+      ctx.restore();
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // =========================================================================
+    // 4. UI UPDATES
+    // =========================================================================
+    function updateKPIs() {
+      const V = calcV(state.T);
+      const dV = V - state.V0;
+      const rate = state.k * V;
+      const TK = toKelvin(state.T);
+
+      document.getElementById('sliderTDisplay').textContent = `${state.T.toFixed(1)} °C / ${TK.toFixed(2)} K`;
+      document.getElementById('kpiTC').textContent = `${state.T.toFixed(2)} °C`;
+      document.getElementById('kpiTK').textContent = `${TK.toFixed(2)} K`;
+      document.getElementById('kpiV').textContent = `${V.toFixed(4)} ml`;
+      document.getElementById('kpiDV').textContent = `${dV >= 0 ? '+' : ''}${dV.toFixed(4)} ml`;
+      document.getElementById('kpiRate').textContent = `${rate.toFixed(5)}`;
+    }
+
+    function updateODESteps() {
+      const { T0, V0, k, T } = state;
+      const C = V0 * Math.exp(-k * T0);
+      const VT = calcV(T);
+      const body = document.getElementById('odeStepsBody');
+
+      body.innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <p class="text-xs font-bold text-slate-500 uppercase mb-1">1. Planteamiento de la EDO</p>
+          <p class="font-mono-math text-sm text-slate-800">dV/dT = k · V &nbsp;⇒&nbsp; dV/dT = <span class="text-[#0b3c71] font-semibold">${k}</span> · V</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <p class="text-xs font-bold text-slate-500 uppercase mb-1">2. Separación de variables</p>
+          <p class="font-mono-math text-sm text-slate-800">(1 / V) dV = ${k} dT</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <p class="text-xs font-bold text-slate-500 uppercase mb-1">3. Integración indefinida</p>
+          <p class="font-mono-math text-sm text-slate-800">∫(1/V) dV = ∫${k} dT &nbsp;⇒&nbsp; ln|V| = ${k}·T + C₁</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <p class="text-xs font-bold text-slate-500 uppercase mb-1">4. Solución general</p>
+          <p class="font-mono-math text-sm text-slate-800">V(T) = C · e<sup>${k}·T</sup></p>
+        </div>
+        <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-200/80">
+          <p class="text-xs font-bold text-[#0b3c71] uppercase mb-1">5. Aplicación de la condición inicial V(${T0}°C) = ${V0} ml</p>
+          <p class="font-mono-math text-sm text-slate-900">
+            C = V₀ · e<sup>-k·T₀</sup> = ${V0} · e<sup>-(${k})(${T0})</sup> ≈ <span class="font-bold">${C.toFixed(5)}</span>
+          </p>
+        </div>
+        <div class="p-3 rounded-xl bg-cyan-50/80 border border-cyan-200/80">
+          <p class="text-xs font-bold text-cyan-800 uppercase mb-1">6. Solución particular y evaluación en T = ${T.toFixed(1)} °C (${toKelvin(T).toFixed(2)} K)</p>
+          <p class="font-mono-math text-sm text-cyan-950 font-semibold">
+            V(T) = ${V0} · e<sup>${k}(T - ${T0})</sup>
+          </p>
+          <p class="font-mono-math text-sm text-cyan-900 mt-1">
+            V(${T.toFixed(1)}) = ${V0} · e<sup>${k}(${(T - T0).toFixed(1)})</sup> = <span class="font-extrabold">${VT.toFixed(4)} ml</span>
+          </p>
+        </div>
+      `;
+    }
+
+    function updateSubstanceBadge() {
+      const sub = SUBSTANCES[state.substanceKey] || SUBSTANCES.etanol;
+      document.getElementById('substanceDot').style.backgroundColor = sub.dot;
+      document.getElementById('substanceLabel').textContent = sub.name;
+    }
+
+    function setSliderLock(locked) {
+      state.sliderLocked = locked;
+      const slider = document.getElementById('tempSlider');
+      const badge = document.getElementById('lockBadge');
+      slider.disabled = locked;
+      if (locked) {
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function syncSliders() {
+      document.getElementById('tempSlider').value = state.T;
+      document.getElementById('focusTempSlider').value = state.T;
+    }
+
+    function refreshAll() {
+      syncSliders();
+      updateSubstanceBadge();
+      updateKPIs();
+      updateODESteps();
+      updateChart();
+      drawApparatus(0);
+    }
+
+    // =========================================================================
+    // 5. EVENT LISTENERS
+    // =========================================================================
+    document.getElementById('selectSubstance').addEventListener('change', (e) => {
+      const key = e.target.value;
+      if (key !== 'personalizado' && SUBSTANCES[key]) {
+        document.getElementById('inputK').value = SUBSTANCES[key].k;
+      }
+    });
+
+    document.getElementById('inputK').addEventListener('input', () => {
+      const val = parseFloat(document.getElementById('inputK').value);
+      const sel = document.getElementById('selectSubstance');
+      const match = Object.entries(SUBSTANCES).find(([k, obj]) => k !== 'personalizado' && Math.abs(obj.k - val) < 1e-8);
+      sel.value = match ? match[0] : 'personalizado';
+    });
+
+    document.getElementById('btnApplyParams').addEventListener('click', () => {
+      const T0 = parseFloat(document.getElementById('inputT0').value);
+      const V0 = parseFloat(document.getElementById('inputV0').value);
+      const k = parseFloat(document.getElementById('inputK').value);
+
+      if (isNaN(T0) || T0 < T_SCALE_MIN || T0 > T_SCALE_MAX || isNaN(V0) || V0 <= 0 || isNaN(k)) {
+        showToast('Verifica que T₀ esté entre 20 y 100 °C, V₀ > 0 y k sea válido.', 'error');
+        return;
+      }
+
+      state.T0 = T0;
+      state.V0 = V0;
+      state.k = k;
+      state.T = T0;
+      state.substanceKey = document.getElementById('selectSubstance').value;
+      stopPlayback();
+      refreshAll();
+      showToast('Parámetros del PVI aplicados correctamente.', 'success');
+    });
+
+    // Manual Temperature Input -> locks slider automatically (Idea 2)
+    document.getElementById('inputManualT').addEventListener('input', (e) => {
+      const raw = e.target.value.trim();
+      if (raw === '') {
+        setSliderLock(false);
+        return;
+      }
+      const val = parseFloat(raw);
+      if (isNaN(val)) return;
+      stopPlayback();
+      setSliderLock(true);
+      const clamped = Math.max(T_SCALE_MIN, Math.min(T_SCALE_MAX, val));
+      state.T = clamped;
+      refreshAll();
+    });
+
+    document.getElementById('btnUnlockSlider').addEventListener('click', () => {
+      document.getElementById('inputManualT').value = '';
+      setSliderLock(false);
+      showToast('Deslizador desbloqueado.', 'info');
+    });
+
+    // Speed toggle button (Idea 2)
+    function cycleSpeed() {
+      state.speedIdx = (state.speedIdx + 1) % SPEED_OPTIONS.length;
+      const opt = SPEED_OPTIONS[state.speedIdx];
+      document.getElementById('speedLabel').textContent = opt.label;
+      document.getElementById('focusSpeedLabel').textContent = opt.short;
+      showToast(`Velocidad de calentamiento: ${opt.label}`, 'info');
+    }
+    document.getElementById('btnSlowSpeed').addEventListener('click', cycleSpeed);
+    document.getElementById('focusBtnSlow').addEventListener('click', cycleSpeed);
+
+    // Focus Mode ("Solo Simulación") (Idea 6)
+    document.getElementById('btnToggleFocus').addEventListener('click', () => {
+      document.body.classList.add('focus-mode');
+      setTimeout(() => { resizeCanvas(); drawApparatus(0); }, 50);
+    });
+    document.getElementById('btnExitFocus').addEventListener('click', () => {
+      document.body.classList.remove('focus-mode');
+      setTimeout(() => { resizeCanvas(); drawApparatus(0); volChart.resize(); }, 50);
+    });
+
+    // Accordion: calculate k from 2 measurements
+    document.getElementById('toggleCalcK').addEventListener('click', () => {
+      document.getElementById('calcKContent').classList.toggle('open');
+      document.getElementById('calcKArrow').classList.toggle('rotate-180');
+    });
+
+    document.getElementById('btnComputeK').addEventListener('click', () => {
+      const T0 = parseFloat(document.getElementById('inputT0').value);
+      const V0 = parseFloat(document.getElementById('inputV0').value);
+      const TRef = parseFloat(document.getElementById('inputTRef').value);
+      const VRef = parseFloat(document.getElementById('inputVRef').value);
+
+      if (isNaN(T0) || isNaN(V0) || isNaN(TRef) || isNaN(VRef) || V0 <= 0 || VRef <= 0 || TRef === T0) {
+        showToast('Ingresa valores válidos (V₀ > 0, V_ref > 0 y T_ref ≠ T₀).', 'error');
+        return;
+      }
+
+      const kCalc = Math.log(VRef / V0) / (TRef - T0);
+      document.getElementById('inputK').value = kCalc.toFixed(6);
+      document.getElementById('selectSubstance').value = 'personalizado';
+      showToast(`k despejado: ${kCalc.toFixed(6)} °C⁻¹. Pulsa "Aplicar parámetros".`, 'success');
+    });
+
+    // Accordion: ODE steps
+    document.getElementById('toggleOdeSteps').addEventListener('click', () => {
+      document.getElementById('odeStepsContent').classList.toggle('open');
+      document.getElementById('odeStepsArrow').classList.toggle('rotate-180');
+    });
+
+    // Sliders
+    document.getElementById('tempSlider').addEventListener('input', (e) => {
+      if (state.sliderLocked) return;
+      state.T = parseFloat(e.target.value);
+      syncSliders();
+      updateKPIs();
+      updateODESteps();
+      updateChart();
+      drawApparatus(0);
+    });
+
+    document.getElementById('focusTempSlider').addEventListener('input', (e) => {
+      state.T = parseFloat(e.target.value);
+      syncSliders();
+      updateKPIs();
+      updateODESteps();
+      updateChart();
+      drawApparatus(0);
+    });
+
+    // Playback
+    function startPlayback() {
+      state.isPlaying = true;
+      document.getElementById('playIcon').classList.add('hidden');
+      document.getElementById('pauseIcon').classList.remove('hidden');
+      document.getElementById('playPauseText').textContent = 'Pausar';
+      state.lastFrameTime = performance.now();
+    }
+
+    function stopPlayback() {
+      state.isPlaying = false;
+      document.getElementById('playIcon').classList.remove('hidden');
+      document.getElementById('pauseIcon').classList.add('hidden');
+      document.getElementById('playPauseText').textContent = 'Calentar (Play)';
+    }
+
+    function togglePlay() {
+      if (state.isPlaying) {
+        stopPlayback();
+      } else {
+        if (state.T >= T_SCALE_MAX) state.T = state.T0;
+        startPlayback();
+      }
+    }
+    document.getElementById('btnPlayPause').addEventListener('click', togglePlay);
+    document.getElementById('focusBtnPlay').addEventListener('click', togglePlay);
+
+    // Reset T
+    function resetT() {
+      stopPlayback();
+      state.T = state.T0;
+      document.getElementById('inputManualT').value = '';
+      setSliderLock(false);
+      refreshAll();
+    }
+    document.getElementById('btnResetT').addEventListener('click', resetT);
+    document.getElementById('focusBtnReset').addEventListener('click', resetT);
+
+    // Record point to table
+    document.getElementById('btnRecordPoint').addEventListener('click', () => {
+      const V = calcV(state.T);
+      const dV = V - state.V0;
+      const rate = state.k * V;
+      const entry = { idx: state.recordedPoints.length + 1, T: state.T, TK: toKelvin(state.T), V, dV, rate };
+      state.recordedPoints.push(entry);
+
+      const emptyRow = document.getElementById('emptyTableRow');
+      if (emptyRow) emptyRow.remove();
+
+      const tbody = document.getElementById('dataTableBody');
+      const tr = document.createElement('tr');
+      tr.className = 'hover:bg-sky-50/60 transition';
+      tr.innerHTML = `
+        <td class="px-3 py-2 text-slate-400">${entry.idx}</td>
+        <td class="px-3 py-2 font-semibold text-[#0b3c71]">${entry.T.toFixed(2)}</td>
+        <td class="px-3 py-2 text-sky-700">${entry.TK.toFixed(2)}</td>
+        <td class="px-3 py-2 text-cyan-800">${entry.V.toFixed(4)}</td>
+        <td class="px-3 py-2 text-slate-700">${entry.dV >= 0 ? '+' : ''}${entry.dV.toFixed(4)}</td>
+        <td class="px-3 py-2 text-indigo-700">${entry.rate.toFixed(5)}</td>
+      `;
+      tbody.appendChild(tr);
+      updateChart();
+      showToast(`Punto registrado: ${entry.T.toFixed(1)} °C (${entry.TK.toFixed(2)} K)`, 'success');
+    });
+
+    document.getElementById('btnClearTable').addEventListener('click', () => {
+      state.recordedPoints = [];
+      document.getElementById('dataTableBody').innerHTML = `
+        <tr id="emptyTableRow">
+          <td colspan="6" class="px-4 py-5 text-center font-sans text-slate-400 text-xs">
+            Aún no hay mediciones registradas. Usa "Registrar dato" para capturar puntos de laboratorio.
+          </td>
+        </tr>
+      `;
+      updateChart();
+    });
+
+    // =========================================================================
+    // 6. MAIN ANIMATION LOOP
+    // =========================================================================
+    function animate(now) {
+      const dt = state.lastFrameTime ? (now - state.lastFrameTime) / 1000 : 0.016;
+      state.lastFrameTime = now;
+
+      if (state.isPlaying) {
+        const speedMult = SPEED_OPTIONS[state.speedIdx].mult;
+        state.T += dt * 6.0 * speedMult;
+        if (state.T >= T_SCALE_MAX) {
+          state.T = T_SCALE_MAX;
+          stopPlayback();
+        }
+        syncSliders();
+        updateKPIs();
+        updateODESteps();
+        updateChart();
+      }
+
+      drawApparatus(dt);
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      refreshAll();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
